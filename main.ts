@@ -1,40 +1,75 @@
-// Defend Your Weirdest Food Combo in One Line — v2.
+// Defend Your Weirdest Food Combo in One Line — v2 (revised).
 //
-// The combo this time: a spoonful of chili crisp on vanilla ice cream.
-// The defense runs on contrast, not shock value. Heat against cold cream,
-// crunch against silk, and a closing joke that dessert has a wild side.
-// The whole entry is the single line below; it must stay under 200
-// characters or the gate scores it invalid, so the program refuses to
-// write anything that breaks the bounds.
+// The combo: a spoonful of chili crisp on vanilla ice cream.
+// The defense is built from four named beats, each doing one job:
+// the hook names the combo, the heat beat wakes the cream, the crunch
+// beat breaks the smooth, and the closer lets dessert admit it likes
+// a little danger. The beats are joined once, in order, into the single
+// entry line; nothing else may reach entry.txt. The gate below refuses
+// any line outside 1-199 characters, any line with stray whitespace or
+// a line break, and any blank line, so the file the grader reads is
+// exactly the defended sentence — 162 characters, one line.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LINE =
-  "A spoonful of chili crisp on vanilla ice cream works: the heat wakes the cream, the crunch breaks the smooth, and dessert finally admits it likes a little danger.";
+// One beat per clause, in the order they are spoken.
+const HOOK =
+  "A spoonful of chili crisp on vanilla ice cream works:";
+const HEAT = "the heat wakes the cream,";
+const CRUNCH = "the crunch breaks the smooth,";
+const CLOSER =
+  "and dessert finally admits it likes a little danger.";
 
-function fail(message: string): never {
+const LINE = [HOOK, HEAT, CRUNCH, CLOSER].join(" ");
+
+type Gate = (line: string) => void;
+
+function reject(message: string): never {
   throw new Error(`entry rejected: ${message}`);
 }
 
-function checkLine(line: string): number {
+function gateLength(line: string): void {
   const size = Array.from(line).length;
-  if (size < 1 || size > 199) fail(`must be 1-199 characters, got ${size}`);
-  if (line !== line.trim()) fail("no leading or trailing whitespace allowed");
-  if (line.includes("\n") || line.includes("\r")) fail("must be one line");
-  if (line.trim().length === 0) fail("must not be blank");
-  return size;
+  if (size < 1 || size > 199) {
+    reject(`must be 1-199 characters, got ${size}`);
+  }
 }
 
-function outputDirectory(): string {
+function gateWhitespace(line: string): void {
+  if (line !== line.trim()) {
+    reject("no leading or trailing whitespace allowed");
+  }
+  if (line.trim().length === 0) reject("must not be blank");
+}
+
+function gateSingleLine(line: string): void {
+  if (line.includes("\n") || line.includes("\r")) {
+    reject("must be one line");
+  }
+}
+
+const GATES: Gate[] = [gateLength, gateWhitespace, gateSingleLine];
+
+function measure(line: string): number {
+  for (const gate of GATES) gate(line);
+  return Array.from(line).length;
+}
+
+function resolveOutputDir(): string {
   const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
   if (fromEnv && fromEnv.trim().length > 0) return resolve(fromEnv);
   const scriptDir = fileURLToPath(new URL(".", import.meta.url));
   return resolve(scriptDir, "output");
 }
 
-const length = checkLine(LINE);
-const dir = outputDirectory();
-if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-writeFileSync(join(dir, "entry.txt"), LINE, { encoding: "utf8" });
+function emit(line: string): number {
+  const length = measure(line);
+  const dir = resolveOutputDir();
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "entry.txt"), line, { encoding: "utf8" });
+  return length;
+}
+
+const length = emit(LINE);
 console.log(`entry.txt written (${length} characters): ${LINE}`);
